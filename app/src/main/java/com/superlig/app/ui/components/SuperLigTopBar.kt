@@ -16,7 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 @Composable
 fun SuperLigTopBar(
     title: String,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    showBackButton: Boolean = true
 ) {
     TopAppBar(
         title = {
@@ -27,11 +28,13 @@ fun SuperLigTopBar(
             )
         },
         navigationIcon = {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Geri"
-                )
+            if (showBackButton) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Geri"
+                    )
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(

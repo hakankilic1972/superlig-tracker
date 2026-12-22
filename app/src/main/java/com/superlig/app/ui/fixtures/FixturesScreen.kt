@@ -11,10 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.superlig.app.core.DateTimeUtils
 import com.superlig.app.data.local.entity.FixtureEntity
+import com.superlig.app.ui.adaptive.AdaptiveLayoutInfo
 import com.superlig.app.ui.components.SuperLigTopBar
 import com.superlig.app.ui.components.TeamBadge
 import com.superlig.app.ui.theme.StatusLiveGreen
@@ -58,61 +60,85 @@ import com.superlig.app.ui.theme.SuperLigRed
 @Composable
 fun FixturesScreen(
     viewModel: FixturesViewModel,
+    layoutInfo: AdaptiveLayoutInfo,
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val horizontalPadding = layoutInfo.horizontalPadding
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SuperLigTopBar(
                 title = "Fikstür",
-                onNavigateBack = onNavigateBack
+                onNavigateBack = onNavigateBack,
+                showBackButton = !layoutInfo.hasPersistentNavigation
             )
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
         ) {
-            // Üst Hafta Kontrol Çubuğu + Haftaya Git Alanı
-            WeekControlCard(
-                state = state,
-                onPrevious = viewModel::onPreviousRound,
-                onNext = viewModel::onNextRound,
-                onJumpInputChanged = viewModel::onJumpInputChanged,
-                onJumpSubmit = {
-                    focusManager.clearFocus()
-                    viewModel.onJumpToRound()
-                }
-            )
-
-            if (state.fixtures.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "${state.selectedRound}. hafta için kayıtlı maç bulunamadı.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (layoutInfo.isTabletOrWide) {
+                            Modifier.widthIn(max = layoutInfo.maxContentWidth)
+                        } else {
+                            Modifier
+                        }
                     )
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(
-                        items = state.fixtures,
-                        key = { it.id }
-                    ) { fixture ->
-                        MatchCard(fixture = fixture)
+            ) {
+                // Üst Hafta Kontrol Çubuğu + Haftaya Git Alanı
+                WeekControlCard(
+                    state = state,
+                    isWideLayout = layoutInfo.isTabletOrWide,
+                    horizontalPadding = horizontalPadding,
+                    onPrevious = viewModel::onPreviousRound,
+                    onNext = viewModel::onNextRound,
+                    onJumpInputChanged = viewModel::onJumpInputChanged,
+                    onJumpSubmit = {
+                        focusManager.clearFocus()
+                        viewModel.onJumpToRound()
                     }
-                    item { Spacer(modifier = Modifier.height(12.dp)) }
+                )
+
+                if (state.fixtures.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${state.selectedRound}. hafta için kayıtlı maç bulunamadı.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(layoutInfo.fixturesGridColumns),
+                        contentPadding = PaddingValues(
+                            start = horizontalPadding,
+                            end = horizontalPadding,
+                            top = 10.dp,
+                            bottom = 24.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(
+                            items = state.fixtures,
+                            key = { it.id }
+                        ) { fixture ->
+                            MatchCard(fixture = fixture)
+                        }
+                    }
                 }
             }
         }
@@ -122,6 +148,8 @@ fun FixturesScreen(
 @Composable
 private fun WeekControlCard(
     state: FixturesUiState,
+    isWideLayout: Boolean,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onJumpInputChanged: (String) -> Unit,
@@ -130,7 +158,7 @@ private fun WeekControlCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = horizontalPadding, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -140,99 +168,44 @@ private fun WeekControlCard(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            // Oklar ve Seçili Hafta
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(
-                    onClick = onPrevious,
-                    enabled = state.selectedRound > 1,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors()
+            if (isWideLayout) {
+                // Tablet / Yatay Ekran: Tek satırda hafta seçici + haftaya git
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                        contentDescription = "Önceki Hafta"
+                    WeekStepperRow(
+                        state = state,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        modifier = Modifier.weight(1.1f)
+                    )
+
+                    WeekJumpRow(
+                        state = state,
+                        onJumpInputChanged = onJumpInputChanged,
+                        onJumpSubmit = onJumpSubmit,
+                        modifier = Modifier.weight(0.9f)
                     )
                 }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "${state.selectedRound}. Hafta",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = if (state.selectedRound == state.activeRound) {
-                            "Aktif Hafta · Toplam ${state.totalRounds} hafta"
-                        } else {
-                            "Toplam ${state.totalRounds} hafta"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (state.selectedRound == state.activeRound) {
-                            SuperLigRed
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-
-                IconButton(
-                    onClick = onNext,
-                    enabled = state.selectedRound < state.totalRounds,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors()
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Sonraki Hafta"
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Haftaya Git Alanı (Yalnızca Sayı + Git Düğmesi)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = state.jumpInput,
-                    onValueChange = onJumpInputChanged,
-                    placeholder = {
-                        Text(
-                            text = "Hafta no (1-${state.totalRounds})",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    },
-                    singleLine = true,
-                    isError = state.jumpError != null,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Go
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { onJumpSubmit() }),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+            } else {
+                // Telefon: Alt alta düzen
+                WeekStepperRow(
+                    state = state,
+                    onPrevious = onPrevious,
+                    onNext = onNext,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
-                Button(
-                    onClick = onJumpSubmit,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
-                ) {
-                    Text(
-                        text = "Git",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                WeekJumpRow(
+                    state = state,
+                    onJumpInputChanged = onJumpInputChanged,
+                    onJumpSubmit = onJumpSubmit,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             if (state.jumpError != null) {
@@ -243,6 +216,115 @@ private fun WeekControlCard(
                     color = MaterialTheme.colorScheme.error
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun WeekStepperRow(
+    state: FixturesUiState,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        IconButton(
+            onClick = onPrevious,
+            enabled = state.selectedRound > 1,
+            colors = IconButtonDefaults.filledTonalIconButtonColors()
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                contentDescription = "Önceki Hafta"
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "${state.selectedRound}. Hafta",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = if (state.selectedRound == state.activeRound) {
+                    "Aktif Hafta · Toplam ${state.totalRounds} hafta"
+                } else {
+                    "Toplam ${state.totalRounds} hafta"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (state.selectedRound == state.activeRound) {
+                    SuperLigRed
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+
+        IconButton(
+            onClick = onNext,
+            enabled = state.selectedRound < state.totalRounds,
+            colors = IconButtonDefaults.filledTonalIconButtonColors()
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Sonraki Hafta"
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekJumpRow(
+    state: FixturesUiState,
+    onJumpInputChanged: (String) -> Unit,
+    onJumpSubmit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        OutlinedTextField(
+            value = state.jumpInput,
+            onValueChange = onJumpInputChanged,
+            placeholder = {
+                Text(
+                    text = "Hafta no (1-${state.totalRounds})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            isError = state.jumpError != null,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Go
+            ),
+            keyboardActions = KeyboardActions(onGo = { onJumpSubmit() }),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.weight(1f)
+        )
+
+        Button(
+            onClick = onJumpSubmit,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary
+            ),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
+        ) {
+            Text(
+                text = "Git",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

@@ -39,9 +39,31 @@ android {
         buildConfigField("String", "GOAL_API_KEY", "\"$escapedGoalApiKey\"")
     }
 
+    signingConfigs {
+        val keystorePath = System.getenv("SUPERLIG_KEYSTORE_PATH")
+            ?: localProps.getProperty("SUPERLIG_KEYSTORE_PATH", "").trim()
+        val keystorePassword = System.getenv("SUPERLIG_KEYSTORE_PASSWORD")
+            ?: localProps.getProperty("SUPERLIG_KEYSTORE_PASSWORD", "").trim()
+        val keyAliasProp = System.getenv("SUPERLIG_KEY_ALIAS")
+            ?: localProps.getProperty("SUPERLIG_KEY_ALIAS", "").trim()
+        val keyPasswordProp = System.getenv("SUPERLIG_KEY_PASSWORD")
+            ?: localProps.getProperty("SUPERLIG_KEY_PASSWORD", "").trim()
+
+        if (keystorePath.isNotBlank() && file(keystorePath).exists()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyAliasProp
+                keyPassword = keyPasswordProp
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -88,11 +110,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")
 
-    // Jetpack Compose + Material 3
+    // Jetpack Compose + Material 3 (Telefon ve Tablet Uyumlu)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3-window-size-class")
     implementation("androidx.compose.material:material-icons-extended")
 
     // Navigation Compose

@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.superlig.app.data.local.entity.TopScorerEntity
+import com.superlig.app.ui.adaptive.AdaptiveLayoutInfo
 import com.superlig.app.ui.components.SuperLigTopBar
 import com.superlig.app.ui.components.TeamBadge
 import com.superlig.app.ui.theme.MedalBronze
@@ -43,16 +46,19 @@ import com.superlig.app.ui.theme.MedalSilver
 @Composable
 fun TopScorersScreen(
     viewModel: TopScorersViewModel,
+    layoutInfo: AdaptiveLayoutInfo,
     onNavigateBack: () -> Unit
 ) {
     val scorers by viewModel.topScorers.collectAsStateWithLifecycle()
+    val horizontalPadding = layoutInfo.horizontalPadding
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SuperLigTopBar(
                 title = "Gol Krallığı",
-                onNavigateBack = onNavigateBack
+                onNavigateBack = onNavigateBack,
+                showBackButton = !layoutInfo.hasPersistentNavigation
             )
         }
     ) { innerPadding ->
@@ -70,20 +76,39 @@ fun TopScorersScreen(
                 )
             }
         } else {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentAlignment = Alignment.TopCenter
             ) {
-                items(
-                    items = scorers,
-                    key = { it.id }
-                ) { scorer ->
-                    TopScorerCard(scorer = scorer)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(layoutInfo.topScorersGridColumns),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (layoutInfo.isTabletOrWide) {
+                                Modifier.widthIn(max = layoutInfo.maxContentWidth)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentPadding = PaddingValues(
+                        start = horizontalPadding,
+                        end = horizontalPadding,
+                        top = 10.dp,
+                        bottom = 24.dp
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(
+                        items = scorers,
+                        key = { it.id }
+                    ) { scorer ->
+                        TopScorerCard(scorer = scorer)
+                    }
                 }
-                item { Spacer(modifier = Modifier.height(12.dp)) }
             }
         }
     }

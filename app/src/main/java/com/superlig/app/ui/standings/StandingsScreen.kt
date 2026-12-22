@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.superlig.app.data.local.entity.StandingEntity
+import com.superlig.app.ui.adaptive.AdaptiveLayoutInfo
 import com.superlig.app.ui.components.SuperLigTopBar
 import com.superlig.app.ui.components.TeamBadge
 import com.superlig.app.ui.theme.SuperLigGold
@@ -48,16 +50,20 @@ import com.superlig.app.ui.theme.ZoneRelegationRed
 @Composable
 fun StandingsScreen(
     viewModel: StandingsViewModel,
+    layoutInfo: AdaptiveLayoutInfo,
     onNavigateBack: () -> Unit
 ) {
     val standings by viewModel.standings.collectAsStateWithLifecycle()
+    val showExtended = layoutInfo.showExtendedStandingsColumns
+    val horizontalPadding = if (layoutInfo.isTabletOrWide) layoutInfo.horizontalPadding else 0.dp
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SuperLigTopBar(
                 title = "Puan Durumu",
-                onNavigateBack = onNavigateBack
+                onNavigateBack = onNavigateBack,
+                showBackButton = !layoutInfo.hasPersistentNavigation
             )
         }
     ) { innerPadding ->
@@ -75,36 +81,54 @@ fun StandingsScreen(
                 )
             }
         } else {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 20.dp)
+                contentAlignment = Alignment.TopCenter
             ) {
-                // Sabit (Sticky) Tablo Başlığı
-                stickyHeader {
-                    StandingsHeaderRow()
-                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (layoutInfo.isTabletOrWide) {
+                                Modifier.widthIn(max = 980.dp)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(horizontal = horizontalPadding),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    // Sabit (Sticky) Tablo Başlığı
+                    stickyHeader {
+                        StandingsHeaderRow(showExtended = showExtended)
+                    }
 
-                itemsIndexed(
-                    items = standings,
-                    key = { _, item -> item.teamId }
-                ) { index, row ->
-                    StandingsTableRow(
-                        row = row,
-                        isEven = index % 2 == 0
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    )
-                }
+                    itemsIndexed(
+                        items = standings,
+                        key = { _, item -> item.teamId }
+                    ) { index, row ->
+                        StandingsTableRow(
+                            row = row,
+                            isEven = index % 2 == 0,
+                            showExtended = showExtended
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+                    }
 
-                // Alt Renk Şeridi Göstergesi (Legend)
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    StandingsLegendCard(
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    // Alt Renk Şeridi Göstergesi (Legend)
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        StandingsLegendCard(
+                            isWideLayout = layoutInfo.isTabletOrWide,
+                            modifier = Modifier.padding(
+                                horizontal = if (layoutInfo.isTabletOrWide) 0.dp else 16.dp
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -112,12 +136,17 @@ fun StandingsScreen(
 }
 
 @Composable
-private fun StandingsHeaderRow() {
+private fun StandingsHeaderRow(showExtended: Boolean) {
+    val statWidth = if (showExtended) 38 else 26
+    val avWidth = if (showExtended) 44 else 32
+    val ptsWidth = if (showExtended) 46 else 34
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(if (showExtended) RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp) else RoundedCornerShape(0.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(start = 10.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+            .padding(start = 10.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -126,7 +155,7 @@ private fun StandingsHeaderRow() {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(26.dp)
+            modifier = Modifier.width(if (showExtended) 32.dp else 26.dp)
         )
         Text(
             text = "Takım",
@@ -135,18 +164,22 @@ private fun StandingsHeaderRow() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        StatHeaderCell("O")
-        StatHeaderCell("G")
-        StatHeaderCell("B")
-        StatHeaderCell("M")
-        StatHeaderCell("AV", widthDp = 32)
+        StatHeaderCell("O", statWidth)
+        StatHeaderCell("G", statWidth)
+        StatHeaderCell("B", statWidth)
+        StatHeaderCell("M", statWidth)
+        if (showExtended) {
+            StatHeaderCell("AG", statWidth)
+            StatHeaderCell("YG", statWidth)
+        }
+        StatHeaderCell("AV", widthDp = avWidth)
         Text(
             text = "P",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(34.dp)
+            modifier = Modifier.width(ptsWidth.dp)
         )
     }
 }
@@ -166,8 +199,13 @@ private fun StatHeaderCell(label: String, widthDp: Int = 26) {
 @Composable
 private fun StandingsTableRow(
     row: StandingEntity,
-    isEven: Boolean
+    isEven: Boolean,
+    showExtended: Boolean
 ) {
+    val statWidth = if (showExtended) 38 else 26
+    val avWidth = if (showExtended) 44 else 32
+    val ptsWidth = if (showExtended) 46 else 34
+
     val zoneColor = when (row.zoneType) {
         StandingEntity.ZONE_CHAMPIONS_LEAGUE -> ZoneChampionsGreen
         StandingEntity.ZONE_EUROPE -> ZoneEuropeBlue
@@ -184,7 +222,7 @@ private fun StandingsTableRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(if (showExtended) 54.dp else 50.dp)
             .background(rowBackground)
             .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -200,22 +238,27 @@ private fun StandingsTableRow(
         Spacer(modifier = Modifier.width(6.dp))
 
         // Sıra Numarası (1. sıraya altın vurgu)
+        val posWidth = if (showExtended) 32.dp else 26.dp
         if (row.position == 1) {
             Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(SuperLigGold.copy(alpha = 0.28f)),
+                modifier = Modifier.width(posWidth),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "1",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(SuperLigGold.copy(alpha = 0.28f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "1",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(2.dp))
         } else {
             Text(
                 text = row.position.toString(),
@@ -223,7 +266,7 @@ private fun StandingsTableRow(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(26.dp)
+                modifier = Modifier.width(posWidth)
             )
         }
 
@@ -237,12 +280,12 @@ private fun StandingsTableRow(
             TeamBadge(
                 teamName = row.teamName,
                 logoUrl = row.teamLogoUrl,
-                size = 24.dp
+                size = if (showExtended) 28.dp else 24.dp
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(if (showExtended) 10.dp else 8.dp))
             Text(
                 text = row.teamName,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (showExtended) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
                 fontWeight = if (row.position <= 4) FontWeight.SemiBold else FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -250,17 +293,21 @@ private fun StandingsTableRow(
             )
         }
 
-        StatCell(row.played.toString())
-        StatCell(row.won.toString())
-        StatCell(row.drawn.toString())
-        StatCell(row.lost.toString())
+        StatCell(row.played.toString(), statWidth)
+        StatCell(row.won.toString(), statWidth)
+        StatCell(row.drawn.toString(), statWidth)
+        StatCell(row.lost.toString(), statWidth)
+        if (showExtended) {
+            StatCell(row.goalsFor.toString(), statWidth)
+            StatCell(row.goalsAgainst.toString(), statWidth)
+        }
         val avText = if (row.goalDifference > 0) "+${row.goalDifference}" else row.goalDifference.toString()
-        StatCell(avText, widthDp = 32)
+        StatCell(avText, widthDp = avWidth)
 
         // Puan Sütunu (Kalın ve Vurgulu)
         Box(
             modifier = Modifier
-                .width(34.dp)
+                .width(ptsWidth.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.11f))
                 .padding(vertical = 4.dp),
@@ -289,7 +336,10 @@ private fun StatCell(value: String, widthDp: Int = 26) {
 }
 
 @Composable
-private fun StandingsLegendCard(modifier: Modifier = Modifier) {
+private fun StandingsLegendCard(
+    isWideLayout: Boolean,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -308,16 +358,47 @@ private fun StandingsLegendCard(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            LegendItem(color = ZoneChampionsGreen, label = "Şampiyon / UEFA Şampiyonlar Ligi")
-            LegendItem(color = ZoneEuropeBlue, label = "Avrupa Kupaları Potası (2 - 4. Sıra)")
-            LegendItem(color = ZoneRelegationRed, label = "Düşme Hattı (Son 3 Sıra)")
+            if (isWideLayout) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LegendItem(
+                        color = ZoneChampionsGreen,
+                        label = "Şampiyon / Şampiyonlar Ligi",
+                        modifier = Modifier.weight(1f)
+                    )
+                    LegendItem(
+                        color = ZoneEuropeBlue,
+                        label = "Avrupa Kupaları (2 - 4)",
+                        modifier = Modifier.weight(1f)
+                    )
+                    LegendItem(
+                        color = ZoneRelegationRed,
+                        label = "Düşme Hattı (Son 3)",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                LegendItem(color = ZoneChampionsGreen, label = "Şampiyon / UEFA Şampiyonlar Ligi")
+                LegendItem(color = ZoneEuropeBlue, label = "Avrupa Kupaları Potası (2 - 4. Sıra)")
+                LegendItem(color = ZoneRelegationRed, label = "Düşme Hattı (Son 3 Sıra)")
+            }
         }
     }
 }
 
 @Composable
-private fun LegendItem(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun LegendItem(
+    color: Color,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
             modifier = Modifier
                 .size(width = 12.dp, height = 12.dp)
